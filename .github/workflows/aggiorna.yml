@@ -1,0 +1,50 @@
+# Aggiorna ogni mattina i dati di Real Saving e li pubblica su GitHub Pages.
+# Orari in UTC: 07:45 UTC = 08:45 in inverno / 09:45 in estate (ora italiana).
+# La seconda esecuzione è un tentativo di riserva se la prima fallisce
+# o se il MIMIT pubblica in ritardo.
+name: Aggiorna dati Real Saving
+
+on:
+  schedule:
+    - cron: '45 7 * * *'
+    - cron: '15 10 * * *'
+  workflow_dispatch: # pulsante "Run workflow" per lanciarlo a mano
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.pubblicazione.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Genera i dati (MIMIT + orari OSM)
+        # URL_SITO = indirizzo del sito già pubblicato: serve per riusare
+        # gli orari della settimana invece di riscaricarli ogni giorno
+        run: |
+          export URL_SITO="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          python genera_dati.py --uscita sito
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sito
+
+      - id: pubblicazione
+        uses: actions/deploy-pages@v4
